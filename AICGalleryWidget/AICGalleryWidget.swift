@@ -4,59 +4,82 @@
 //
 //  Created by Cemar on 2026-06-29.
 //
-
 import WidgetKit
 import SwiftUI
 
+// Struct that represents the data layout needed to render the widget view
+struct SimpleEntry: TimelineEntry {
+    let date: Date
+    let title: String
+    let artist: String
+}
+
+// Provider that controls the lifecycle and update intervals of the widget
 struct Provider: TimelineProvider {
+    // Provides a baseline mock entry when the widget is first loaded or in the gallery
     func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), emoji: "😀")
+        SimpleEntry(date: Date(), title: "A Sunday on La Grande Jatte", artist: "Georges Seurat")
     }
 
+    // Provides an immediate snapshot to show transient data in the widget picker area
     func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-        let entry = SimpleEntry(date: Date(), emoji: "😀")
+        let entry = SimpleEntry(date: Date(), title: "The Bedroom", artist: "Vincent van Gogh")
         completion(entry)
     }
 
+    // Generates the timeline entries to tell iOS when to update the widget interface
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
         var entries: [SimpleEntry] = []
-
-        // Generate a timeline consisting of five entries an hour apart, starting from the current date.
         let currentDate = Date()
-        for hourOffset in 0 ..< 5 {
-            let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, emoji: "😀")
-            entries.append(entry)
-        }
+        
+        // Creating a static featured display entry matching Chapter 25 widget concepts
+        let entry = SimpleEntry(
+            date: currentDate,
+            title: "The Cliff at Étretat",
+            artist: "Claude Monet"
+        )
+        entries.append(entry)
 
-        let timeline = Timeline(entries: entries, policy: .atEnd)
+        // Sets the timeline to refresh or look for new entry cycles after 1 hour
+        let nextUpdate = Calendar.current.date(byAdding: .hour, value: 1, to: currentDate)!
+        let timeline = Timeline(entries: entries, policy: .after(nextUpdate))
         completion(timeline)
     }
-
-//    func relevances() async -> WidgetRelevances<Void> {
-//        // Generate a list containing the contexts this widget is relevant in.
-//    }
 }
 
-struct SimpleEntry: TimelineEntry {
-    let date: Date
-    let emoji: String
-}
-
+// The visual user interface layout of the Widget element on the Home Screen
 struct AICGalleryWidgetEntryView : View {
     var entry: Provider.Entry
 
     var body: some View {
-        VStack {
-            Text("Time:")
-            Text(entry.date, style: .time)
-
-            Text("Emoji:")
-            Text(entry.emoji)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "photo.artframe")
+                    .foregroundColor(.blue)
+                Text("AIC Featured")
+                    .font(.caption)
+                    .bold()
+                    .foregroundColor(.secondary)
+            }
+            
+            Spacer()
+            
+            Text(entry.title)
+                .font(.headline)
+                .minimumScaleFactor(0.8)
+                .lineLimit(2)
+            
+            Text(entry.artist)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
         }
+        .padding()
     }
 }
 
+// The root configurations that boots the Widget Extension system
+@main
 struct AICGalleryWidget: Widget {
     let kind: String = "AICGalleryWidget"
 
@@ -71,14 +94,8 @@ struct AICGalleryWidget: Widget {
                     .background()
             }
         }
-        .configurationDisplayName("My Widget")
-        .description("This is an example widget.")
+        .configurationDisplayName("AIC Gallery Widget")
+        .description("Displays the current featured artwork from the Art Institute of Chicago.")
+        .supportedFamilies([.systemSmall, .systemMedium]) // Allows small and medium blocks
     }
-}
-
-#Preview(as: .systemSmall) {
-    AICGalleryWidget()
-} timeline: {
-    SimpleEntry(date: .now, emoji: "😀")
-    SimpleEntry(date: .now, emoji: "🤩")
 }

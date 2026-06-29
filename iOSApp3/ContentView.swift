@@ -1,71 +1,95 @@
 //
-//  ContentView.swift
-//  iOSApp3
+//   ContentView.swift
+//   iOSApp3
 //
-//  Created by Cemar on 2026-06-18.
+//   Created by Cemar on 2026-06-18.
 //
 
 import SwiftUI
 
 struct ContentView: View {
+    // Linked to our live API service layer
     @StateObject private var service = ArtworkService()
-    @State private var searchText = ""
+    @State private var query = "painting"
+    @State private var showQueryField = false
     
     var body: some View {
         NavigationStack {
-            Group {
-                if service.isLoading {
-                    ProgressView("Searching...")
-                } else if service.artworks.isEmpty {
-                    ContentUnavailableView(
-                        "Search Artworks",
-                        systemImage: "photo.artframe",
-                        description: Text("Type in the search bar above to look up pieces.")
-                    )
-                } else {
-                    List(service.artworks) { artwork in
-                        // Navigates to the Detail View when a row is tapped
-                        NavigationLink(destination: ArtworkDetailView(artwork: artwork)) {
-                            HStack(spacing: 16) {
-                                // AsyncImage handles downloading the thumbnail
-                                AsyncImage(url: artwork.imageUrl) { phase in
-                                    switch phase {
-                                    case .success(let image):
-                                        image
-                                            .resizable()
-                                            .scaledToFill()
-                                    case .failure(_), .empty:
-                                        Color.gray.opacity(0.2) // Placeholder during loading states or on failure
-                                    @unknown default:
-                                        EmptyView()
-                                    }
-                                }
-                                .frame(width: 60, height: 60)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                
+            VStack {
+                // Displays the active search keyword reminder
+                Text("You searched for '\(query)'")
+                    .padding(5)
+                    .background(Color.blue.opacity(0.2)) // Standard background placeholder
+                    .cornerRadius(10)
+                
+                Group {
+                    if service.isLoading {
+                        ProgressView("Downloading data from AIC...")
+                            .frame(maxHeight: .infinity)
+                    } else if service.artworks.isEmpty {
+                        ContentUnavailableView(
+                            "No Artworks Found",
+                            systemImage: "photo.artframe",
+                            description: Text("Tap the search button above to explore the collection.")
+                        )
+                        .frame(maxHeight: .infinity)
+                    } else {
+                        // Multi-tier list layout matching the textbook navigation style
+                        List(service.artworks) { artwork in
+                            
+                            // Pure NavigationStack implementation passing the object through value mapping
+                            NavigationLink(value: artwork) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(artwork.title)
                                         .font(.headline)
-                                        .lineLimit(1)
                                     
-                                    Text(artwork.artistDisplay ?? "Unknown Artist")
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                        .lineLimit(1)
+                                    if let artist = artwork.artistDisplay {
+                                        Text(artist)
+                                            .font(.subheadline)
+                                            .foregroundColor(.secondary)
+                                    }
                                 }
                             }
-                            .padding(.vertical, 4)
+                            // Polished color indicator: Light red if missing image record, light blue if valid image present
+                            .listRowBackground(
+                                artwork.imageId == nil ? Color.red.opacity(0.05) : Color.blue.opacity(0.05)
+                            )
                         }
                     }
                 }
-            }
-            .navigationTitle("AIC Gallery")
-            .searchable(text: $searchText, prompt: "Search artworks (e.g., Monet, Picasso)")
-            // Triggers the search query asynchronously every time the user types
-            .onChange(of: searchText) { oldValue, newValue in
-                Task {
-                    await service.searchArtworks(query: newValue)
+                .navigationTitle("AIC Gallery")
+                .toolbar {
+                    Button("Search the Gallery") {
+                        query = ""
+                        showQueryField = true
+                    }
+                    .padding(.horizontal)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color.blue, lineWidth: 2)
+                    )
                 }
+                // Alert with text field that triggers the real network download action
+                .alert("Search the Gallery", isPresented: $showQueryField) {
+                    TextField("Search terms (e.g., Monet, tiger)", text: $query)
+                    Button("Search") {
+                        Task {
+                            // Asynchronously download data from the REST API using the query input
+                            await service.searchArtworks(query: query)
+                        }
+                    }
+                    Button("Cancel", role: .cancel) { }
+                }
+                // Definitive single-point destination routing for pure NavigationStack patterns
+                .navigationDestination(for: Artwork.self) { artwork in
+                    ArtworkDetailView(artwork: artwork)
+                }
+            }
+        }
+        .onAppear {
+            // Initial download on launch so the screen isn't blank
+            Task {
+                await service.searchArtworks(query: query)
             }
         }
     }
@@ -73,4 +97,17 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+}
+
+struct WebIndicatorView: View {
+    let title: String
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Image(systemName: "rectangle.portrait.and.arrow.right.fill")
+                .font(.footnote)
+        }
+    }
 }
